@@ -34,9 +34,7 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Camp traps (Phase 4D): the wiring that makes a taken campsite fight back while it stands. Alarm plates ring and
- * rouse the guards, tripwires fire stocked dispensers or light powder kegs, caltrops hurt underfoot. Everything stops
- * once the camp is claimed, and the dispensers are sealed shut (no free arrows) while the camp exists.
+ * Alarm plates rouse guards in active camps. Dispensers stay sealed while the captured camp burns.
  */
 public final class Traps {
 	/** Camp center → game time of the last alarm, so one runner doesn't machine-gun the bell. */
@@ -47,6 +45,7 @@ public final class Traps {
 	public static void clearState() {
 		ALARMED.clear();
 		KEG_CAMPS.clear();
+		TRAP_ARROWS.clear();
 	}
 
 	private Traps() {
@@ -55,7 +54,7 @@ public final class Traps {
 	/** An alarm plate stepped on: bell over the camp, then every unposted guard sallies out after the intruder. */
 	public static void ring(ServerLevel level, BlockPos plate, LivingEntity intruder) {
 		Camp camp = Camps.campAt(level, plate).orElse(null);
-		if (camp == null || camp.conquered() || camp.abandoned() || camp.razed()) {
+		if (camp == null || camp.conquered() || camp.abandoned()) {
 			return;
 		}
 		long now = level.getGameTime();
@@ -168,11 +167,9 @@ public final class Traps {
 		boolean sourcelessBlast = direct == null && source.getEntity() == null && source.is(DamageTypes.EXPLOSION);
 		BlockPos gunCamp = shooterless ? campGun(arrow) : null;
 		BlockPos kegCamp = sourcelessBlast ? KEG_CAMPS.peek() : null;
-		boolean dispenserInsideThisCamp = gunCamp != null && isGuard(victim, gunCamp);
-		boolean campPlacedPowderKeg = kegCamp != null && isGuard(victim, kegCamp);
-		boolean guardOfThisCamp = dispenserInsideThisCamp || campPlacedPowderKeg
-				|| ((shooterless || sourcelessBlast) && isListedGuard(victim));
-		return TrapDamage.sparesOwnGuard(guardOfThisCamp, shooterless, dispenserInsideThisCamp, campPlacedPowderKeg);
+		BlockPos origin = gunCamp != null ? gunCamp : kegCamp;
+		return origin != null && TrapDamage.sparesOwnGuard(isGuard(victim, origin), shooterless,
+				gunCamp != null, kegCamp != null);
 	}
 
 	/** The camp whose placed dispenser fired {@code arrow}, if the arrow was marked when it spawned. */
@@ -225,19 +222,6 @@ public final class Traps {
 		UUID id = victim.getUUID();
 		for (Camp camp : CampRegistry.all(level)) {
 			if (camp.center().equals(center) && camp.guards().contains(id)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static boolean isListedGuard(LivingEntity victim) {
-		if (!(victim.level() instanceof ServerLevel level)) {
-			return false;
-		}
-		UUID id = victim.getUUID();
-		for (Camp camp : CampRegistry.all(level)) {
-			if (camp.guards().contains(id)) {
 				return true;
 			}
 		}
