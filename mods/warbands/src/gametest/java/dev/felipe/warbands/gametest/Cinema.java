@@ -240,7 +240,7 @@ final class Cinema {
 		int x = site.getX() + (int) Math.floor(dx);
 		int z = site.getZ() + (int) Math.floor(dz);
 		BlockPos ground = run.compute(server -> {
-			loadAround(server.overworld(), new BlockPos(x, 0, z), 8);
+			run.loadAround(server.overworld(), new BlockPos(x, 0, z), 8);
 			return Run.groundAt(server.overworld(), x, z);
 		});
 		return new Vec3(x + 0.5, ground.getY() + 1 + height, z + 0.5);
@@ -251,7 +251,7 @@ final class Cinema {
 	/**
 	 * A level pad of {@code half} blocks around a dry spot in the first of {@code biomes} the seed has near this scenario's
 	 * site (meadows before plains before forest...), blended into the real hills around it so the scenery stays natural.
-	 * Returns its ground. Chunks around it are loaded for good.
+	 * Returns its ground. Keep the chosen site loaded until the scenario ends.
 	 */
 	@SafeVarargs
 	static BlockPos flatSpot(Run run, int half, ResourceKey<Biome>... biomes) {
@@ -262,8 +262,9 @@ final class Cinema {
 				if (found == null) {
 					continue;
 				}
-				BlockPos spot = dry(level, found.getFirst(), half);
+				BlockPos spot = dry(level, found.getFirst());
 				if (spot != null) {
+					run.loadAround(level, spot, half + 24);
 					pad(level, spot, half, 24);
 					return Run.groundAt(level, spot.getX(), spot.getZ());
 				}
@@ -273,7 +274,7 @@ final class Cinema {
 	}
 
 	/** Walks outwards from {@code from} in 24-block steps to a spot that is not water or a treetop. */
-	private static BlockPos dry(ServerLevel level, BlockPos from, int half) {
+	private static BlockPos dry(ServerLevel level, BlockPos from) {
 		for (int ring = 0; ring <= 6; ring++) {
 			for (int gx = -ring; gx <= ring; gx++) {
 				for (int gz = -ring; gz <= ring; gz++) {
@@ -281,7 +282,7 @@ final class Cinema {
 						continue;
 					}
 					BlockPos centre = from.offset(gx * 24, 0, gz * 24);
-					loadAround(level, centre, half + 24);
+					level.getChunk(centre); // Probe just the column before committing to the site.
 					BlockPos ground = Run.groundAt(level, centre.getX(), centre.getZ());
 					BlockState state = level.getBlockState(ground);
 					if (state.getFluidState().isEmpty() && !state.is(BlockTags.LEAVES) && !state.is(BlockTags.LOGS) && ground.getY() > level.getSeaLevel()) {
@@ -363,15 +364,6 @@ final class Cinema {
 			}
 		});
 		run.context.waitTicks(20);
-	}
-
-	static void loadAround(ServerLevel level, BlockPos site, int reach) {
-		for (int cx = site.getX() - reach >> 4; cx <= site.getX() + reach >> 4; cx++) {
-			for (int cz = site.getZ() - reach >> 4; cz <= site.getZ() + reach >> 4; cz++) {
-				level.setChunkForced(cx, cz, true);
-				level.getChunk(cx, cz, ChunkStatus.FULL, true);
-			}
-		}
 	}
 
 	// ---- ranks ----
