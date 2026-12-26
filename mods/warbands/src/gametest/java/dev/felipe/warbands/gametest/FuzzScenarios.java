@@ -35,7 +35,6 @@ import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
@@ -218,7 +217,7 @@ final class FuzzScenarios {
 			if (!only_site.isEmpty() && !site.label().contains(only_site)) {
 				continue;
 			}
-			BlockPos floor = run.compute(server -> prepareSite(server.overworld(), site.x(), site.z()));
+			BlockPos floor = run.compute(server -> prepareSite(run, server.overworld(), site.x(), site.z()));
 			run.context.waitTicks(10); // forced chunks need a few ticks before entities added to them are tracked
 			run.server(server -> clearMobs(server.overworld(), floor));
 			BlockPos min = floor.offset(-BOX_HALF, -BELOW, -BOX_HALF);
@@ -265,6 +264,7 @@ final class FuzzScenarios {
 				}
 				run.server(server -> restore(server.overworld(), saved, min));
 			}
+			run.releaseChunks();
 		}
 		Warbands.LOGGER.info("[gametest] FUZZ built {} camps on {} sites ({} ms each on average), {} problems", built, sites.size(),
 				built == 0 ? 0 : nanos / built / 1_000_000, failures.size());
@@ -369,14 +369,8 @@ final class FuzzScenarios {
 	}
 
 	/** Force-loads every chunk a camp there can touch and returns the ground block at the site. */
-	private static BlockPos prepareSite(ServerLevel level, int x, int z) {
-		int reach = BOX_HALF + 16;
-		for (int cx = x - reach >> 4; cx <= x + reach >> 4; cx++) {
-			for (int cz = z - reach >> 4; cz <= z + reach >> 4; cz++) {
-				level.setChunkForced(cx, cz, true);
-				level.getChunk(cx, cz, ChunkStatus.FULL, true);
-			}
-		}
+	private static BlockPos prepareSite(Run run, ServerLevel level, int x, int z) {
+		run.loadAround(level, new BlockPos(x, 0, z), BOX_HALF + 16);
 		return new BlockPos(x, Ground.surface(level, x, z), z);
 	}
 

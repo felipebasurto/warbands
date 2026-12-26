@@ -129,7 +129,7 @@ final class ShootScenarios {
 		BlockPos site = Cinema.flatSpot(base, 40, Biomes.MEADOW, Biomes.PLAINS, Biomes.CHERRY_GROVE, Biomes.FOREST);
 		base.tp(site.getX() + 0.5, site.getY() + 1, site.getZ() + 0.5, 180.0F, 0.0F);
 		base.context.waitTicks(40);
-		Run run = new Run(base.context, base.world, site);
+		Run run = base.at(site);
 		BlockPos[] cores = CoreScenarios.everyBuilding(run);
 		run.context.runOnClient(minecraft -> minecraft.player.getInventory().setSelectedSlot(8)); // an empty slot: no big item in the picture
 		window(run, Cinema.WIDTH, Cinema.HEIGHT);
@@ -220,7 +220,7 @@ final class ShootScenarios {
 		BlockPos site = Cinema.flatSpot(base, 40, Biomes.MEADOW, Biomes.PLAINS, Biomes.CHERRY_GROVE, Biomes.FOREST);
 		base.tp(site.getX() + 0.5, site.getY() + 1, site.getZ() + 0.5, 180.0F, 0.0F);
 		base.context.waitTicks(40);
-		Run run = new Run(base.context, base.world, site);
+		Run run = base.at(site);
 		Run.Town town = run.placeTown();
 		run.stockUp(town.core());
 		window(run, Cinema.WIDTH, Cinema.HEIGHT);
@@ -253,7 +253,7 @@ final class ShootScenarios {
 			BlockPos site = Cinema.flatSpot(base, 46, Biomes.MEADOW, Biomes.PLAINS, Biomes.CHERRY_GROVE, Biomes.FOREST);
 			base.tp(site.getX() + 0.5, site.getY() + 1, site.getZ() + 0.5, 180.0F, 0.0F);
 			base.context.waitTicks(40);
-			Run run = new Run(base.context, base.world, site);
+			Run run = base.at(site);
 			run.command("gamemode survival @a");
 			Run.Town town = run.placeTown();
 			run.stockUp(town.core());
@@ -304,7 +304,7 @@ final class ShootScenarios {
 			base.command("gamemode survival @a");
 			base.tp(site.getX() + 0.5, site.getY() + 1, site.getZ() + 0.5, 180.0F, 0.0F);
 			base.context.waitTicks(40);
-			Run run = new Run(base.context, base.world, site);
+			Run run = base.at(site);
 			java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> before = run.compute(server -> {
 				net.minecraft.server.level.ServerLevel level = server.overworld();
 				java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> map = new java.util.HashMap<>();
@@ -535,7 +535,7 @@ final class ShootScenarios {
 			run.context.waitTicks(20);
 			Cinema.settle(run);
 
-			Run townRun = new Run(run.context, run.world, site.offset(0, 0, 8));
+			Run townRun = run.at(site.offset(0, 0, 8));
 			Run.Town town = townRun.town(Age.CASTLE);
 			List<BlockPos> roofs = new ArrayList<>(List.of(town.center()));
 			for (int[] house : new int[][] {{-13, 17}, {13, 17}}) {
@@ -719,7 +719,7 @@ final class ShootScenarios {
 		Cinema.begin(run, 11500);
 		try {
 			BlockPos site = Cinema.flatSpot(run, 40, Biomes.MEADOW, Biomes.PLAINS, Biomes.CHERRY_GROVE, Biomes.FOREST);
-			Run local = new Run(run.context, run.world, site);
+			Run local = run.at(site);
 			run.tp(site.getX() + 0.5, site.getY() + 30, site.getZ() + 45.5, 180.0F, 30.0F);
 			run.context.waitTicks(40);
 			Run.Town town = local.town(Age.FEUDAL);
@@ -800,7 +800,7 @@ final class ShootScenarios {
 						return null;
 					}
 					var layout = tier.layouts().get(0);
-					Cinema.loadAround(level, site, layout.half() + 40);
+					run.loadAround(level, site, layout.half() + 40);
 					Camps.build(level, Camp.chosen(stranger, home, tier, site, Rotation.NONE, layout.id(), Threat.NORMAL));
 					return dev.felipe.warbands.camp.CampRegistry.all(level).stream()
 							.filter(c -> c.layoutId().equals(layout.id()) && c.owner().equals(stranger)).findFirst().orElse(null);
@@ -915,7 +915,7 @@ final class ShootScenarios {
 						return null;
 					}
 					var layout = tier.layouts().get(0);
-					Cinema.loadAround(level, site, layout.half() + 24);
+					run.loadAround(level, site, layout.half() + 24);
 					Camps.build(level, Camp.chosen(stranger, home, tier, site, Rotation.NONE, layout.id(), Threat.NORMAL));
 					return dev.felipe.warbands.camp.CampRegistry.all(level).stream()
 							.filter(c -> c.layoutId().equals(layout.id()) && c.owner().equals(stranger)).findFirst().orElse(null);

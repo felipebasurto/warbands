@@ -118,15 +118,23 @@ public class WarbandsClientGameTest implements FabricClientGameTest {
 				Scenario scenario = selected.get(i);
 				long start = System.currentTimeMillis();
 				Warbands.LOGGER.info("[gametest] START {} - {}", scenario.id(), scenario.what());
+				Run run = null;
 				try {
-					scenario.body().run(prepare(context, world, (i + 1) * SPACING));
+					run = prepare(context, world, (i + 1) * SPACING);
+					scenario.body().run(run);
 					passed.add(scenario.id());
 					Warbands.LOGGER.info("[gametest] PASS {} ({} s)", scenario.id(), (System.currentTimeMillis() - start) / 1000);
 				} catch (AssertionError | RuntimeException e) {
 					failed.put(scenario.id(), e.getMessage());
 					Warbands.LOGGER.error("[gametest] FAIL {}: {}", scenario.id(), e.getMessage(), e);
 				} finally {
-					cleanUp(context, world);
+					try {
+						cleanUp(context, world);
+					} finally {
+						if (run != null) {
+							run.releaseChunks();
+						}
+					}
 				}
 			}
 		}

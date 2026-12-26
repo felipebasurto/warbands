@@ -48,7 +48,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -159,22 +158,12 @@ final class CampScenarios {
 		run.screenshot("warbands-camp-fort");
 	}
 
-	/** Every chunk the camp can touch, loaded before {@link Camps#build} reads the ground. */
-	private static void loadAround(ServerLevel level, BlockPos site, int reach) {
-		for (int cx = site.getX() - reach >> 4; cx <= site.getX() + reach >> 4; cx++) {
-			for (int cz = site.getZ() - reach >> 4; cz <= site.getZ() + reach >> 4; cz++) {
-				level.setChunkForced(cx, cz, true);
-				level.getChunk(cx, cz, ChunkStatus.FULL, true);
-			}
-		}
-	}
-
 	/** Rotated so the footprint scan's first chest is not one of the two nearest the banner. */
 	private static void caches(Run run) {
 		run.server(server -> {
 			ServerLevel level = server.overworld();
 			BlockPos site = run.ground.offset(0, 0, 40);
-			loadAround(level, site, 20);
+			run.loadAround(level, site, 20);
 			Camps.build(level, Camp.chosen(player(server).getUUID(), run.ground, CampTier.SMUGGLERS_DOCK, site,
 					Rotation.CLOCKWISE_90, "smugglers_warehouse", Threat.NORMAL));
 			Camp camp = CampRegistry.all(level).stream().filter(c -> c.layoutId().equals("smugglers_warehouse")).findFirst()
@@ -229,7 +218,7 @@ final class CampScenarios {
 					"a bystander beside the banner cannot claim for an absent commander");
 
 			BlockPos site = run.ground.offset(0, 0, 50);
-			loadAround(level, site, 24);
+			run.loadAround(level, site, 24);
 			Camps.build(level, Camp.chosen(commander, run.ground, CampTier.WITCH_COVEN, site, Rotation.NONE));
 			Camp camp = CampRegistry.all(level).stream().filter(c -> c.owner().equals(commander)).findFirst().orElseThrow();
 			boolean struck = false;
@@ -494,12 +483,7 @@ final class CampScenarios {
 					BlockPos site = ground.offset(i % 6 * 60 - 150, 0, 110 + i / 6 * 60);
 					int reach = layout.half() + 16;
 					// Every chunk the camp or its wandering guards can touch, or they park in an unloaded chunk.
-					for (int cx = site.getX() - reach >> 4; cx <= site.getX() + reach >> 4; cx++) {
-						for (int cz = site.getZ() - reach >> 4; cz <= site.getZ() + reach >> 4; cz++) {
-							level.setChunkForced(cx, cz, true);
-							level.getChunk(cx, cz, ChunkStatus.FULL, true); // synchronous load, so build sees it right away
-						}
-					}
+					run.loadAround(level, site, reach);
 					Camps.build(level, Camp.chosen(stranger, ground, tier, site, Rotation.NONE, layout.id(), Threat.NORMAL));
 					built.add(CampRegistry.all(level).stream().filter(c -> c.layoutId().equals(layout.id()) && c.owner().equals(stranger))
 							.findFirst().orElseThrow());
@@ -569,12 +553,7 @@ final class CampScenarios {
 						.filter(t -> t.layouts().stream().anyMatch(l -> l.id().equals(id))).findFirst().orElseThrow();
 				BlockPos site = ground.offset(i * 60 - (ids.length - 1) * 30, 0, 100);
 				int reach = tier.layout(id).half() + 16;
-				for (int cx = site.getX() - reach >> 4; cx <= site.getX() + reach >> 4; cx++) {
-					for (int cz = site.getZ() - reach >> 4; cz <= site.getZ() + reach >> 4; cz++) {
-						level.setChunkForced(cx, cz, true);
-						level.getChunk(cx, cz, ChunkStatus.FULL, true);
-					}
-				}
+				run.loadAround(level, site, reach);
 				Camps.build(level, Camp.chosen(stranger, ground, tier, site, Rotation.NONE, id, Threat.NORMAL));
 				built.add(CampRegistry.all(level).stream().filter(c -> c.layoutId().equals(id) && c.owner().equals(stranger))
 						.findFirst().orElseThrow());
@@ -790,12 +769,7 @@ final class CampScenarios {
 			Camps.build(level, Camp.chosen(UUID.randomUUID(), ground, CampTier.BANDIT_CAMP, ground.offset(0, 0, 90), Rotation.NONE));
 			for (Camp camp : CampRegistry.all(level)) {
 				int half = camp.layout().half() + 4;
-				for (int cx = (camp.center().getX() - half) >> 4; cx <= (camp.center().getX() + half) >> 4; cx++) {
-					for (int cz = (camp.center().getZ() - half) >> 4; cz <= (camp.center().getZ() + half) >> 4; cz++) {
-						level.setChunkForced(cx, cz, true);
-						level.getChunk(cx, cz, ChunkStatus.FULL, true);
-					}
-				}
+				run.loadAround(level, camp.center(), half);
 			}
 		});
 		run.context.waitTicks(30); // guards land in the entity-ticking sections
@@ -950,12 +924,7 @@ final class CampScenarios {
 			Camps.build(level, Camp.chosen(stranger, ground, CampTier.ILLAGER_HALL, ground.offset(60, 0, 90), Rotation.NONE));
 			for (Camp camp : CampRegistry.all(level)) {
 				int half = camp.layout().half() + 4;
-				for (int cx = (camp.center().getX() - half) >> 4; cx <= (camp.center().getX() + half) >> 4; cx++) {
-					for (int cz = (camp.center().getZ() - half) >> 4; cz <= (camp.center().getZ() + half) >> 4; cz++) {
-						level.setChunkForced(cx, cz, true);
-						level.getChunk(cx, cz, ChunkStatus.FULL, true);
-					}
-				}
+				run.loadAround(level, camp.center(), half);
 			}
 		});
 		run.context.waitTicks(30);
@@ -1028,12 +997,7 @@ final class CampScenarios {
 			Camps.build(level, Camp.chosen(player.getUUID(), ground, CampTier.BANDIT_CAMP, ground.offset(60, 0, 90), Rotation.NONE));
 			for (Camp camp : CampRegistry.all(level)) {
 				int half = camp.layout().half() + 4;
-				for (int cx = (camp.center().getX() - half) >> 4; cx <= (camp.center().getX() + half) >> 4; cx++) {
-					for (int cz = (camp.center().getZ() - half) >> 4; cz <= (camp.center().getZ() + half) >> 4; cz++) {
-						level.setChunkForced(cx, cz, true);
-						level.getChunk(cx, cz, ChunkStatus.FULL, true);
-					}
-				}
+				run.loadAround(level, camp.center(), half);
 			}
 		});
 		run.context.waitTicks(20);

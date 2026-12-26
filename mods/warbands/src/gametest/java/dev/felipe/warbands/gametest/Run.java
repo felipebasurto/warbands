@@ -19,6 +19,7 @@ import dev.felipe.warbands.town.TrainingBlockEntity;
 import dev.felipe.warbands.town.UnitType;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -39,7 +40,9 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -57,10 +60,46 @@ final class Run {
 	/** The ground block the scenario is built around. The player stands at +15 z, facing north, like a builder. */
 	final BlockPos ground;
 
+	// Accessed on the server thread. Camera moves in a scenario share the same list.
+	private final List<ChunkPos> forced;
+
 	Run(ClientGameTestContext context, TestSingleplayerContext world, BlockPos ground) {
+		this(context, world, ground, new ArrayList<>());
+	}
+
+	private Run(ClientGameTestContext context, TestSingleplayerContext world, BlockPos ground, List<ChunkPos> forced) {
 		this.context = context;
 		this.world = world;
 		this.ground = ground;
+		this.forced = forced;
+	}
+
+	Run at(BlockPos site) {
+		return new Run(context, world, site, forced);
+	}
+
+	void loadAround(ServerLevel level, BlockPos site, int reach) {
+		for (int cx = (site.getX() - reach) >> 4; cx <= (site.getX() + reach) >> 4; cx++) {
+			for (int cz = (site.getZ() - reach) >> 4; cz <= (site.getZ() + reach) >> 4; cz++) {
+				// A pre-existing ticket belongs to somebody else.
+				if (level.setChunkForced(cx, cz, true)) {
+					forced.add(new ChunkPos(cx, cz));
+				} else {
+					// New forced tickets load their chunk synchronously in 26.1.2.
+					level.getChunk(cx, cz, ChunkStatus.FULL, true);
+				}
+			}
+		}
+	}
+
+	void releaseChunks() {
+		server(server -> {
+			ServerLevel level = server.overworld();
+			for (ChunkPos pos : forced) {
+				level.setChunkForced(pos.x(), pos.z(), false);
+			}
+			forced.clear();
+		});
 	}
 
 	/** A Town Center placed at this site (centre and core block). */
